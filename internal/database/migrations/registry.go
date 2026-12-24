@@ -15,5 +15,6 @@ func GetAll() []database.Migration {
 		&CreateIndexes{},
 		&CreateMCPTokensTable{},
 		&CreateMCPActivityLogsTable{},
+		&CreateSettingsTable{},
 	}
 }

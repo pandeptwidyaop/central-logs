@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"sync/atomic"
 	"syscall"
 
 	"central-logs/internal/config"
@@ -104,8 +106,13 @@ func main() {
 
 	wsHandler := websocket.NewHandler(wsHub, jwtManager, userRepo)
 
-	// Initialize MCP server state
-	mcpEnabled := false
+	// Initialize MCP server state. It used to live only in memory and reset to
+	// "disabled" on every restart. Order: MCP_ENABLED / CL_MCP_ENABLED env var
+	// (if set) > setting saved by the admin toggle > disabled.
+	settingRepo := models.NewSettingRepository(db.DB)
+	var mcpEnabled atomic.Bool
+	mcpEnabled.Store(resolveMCPEnabled(settingRepo))
+	log.Printf("MCP server enabled: %v", mcpEnabled.Load())
 
 	// Initialize handlers
 	authHandler := handlers.NewAuthHandler(userRepo, jwtManager)
@@ -120,7 +127,7 @@ func main() {
 	versionHandler := handlers.NewVersionHandler(Version)
 	telegramHandler := handlers.NewTelegramHandler(cfg)
 	mcpTokenHandler := handlers.NewMCPTokenHandler(mcpTokenRepo, mcpActivityRepo, projectRepo)
-	mcpSettingsHandler := handlers.NewMCPSettingsHandler(&mcpEnabled)
+	mcpSettingsHandler := handlers.NewMCPSettingsHandler(&mcpEnabled, settingRepo)
 
 	// Initialize MCP server
 	mcpServer := mcp.NewMCPServer(mcpTokenRepo, mcpActivityRepo, logRepo, projectRepo, userRepo)
@@ -277,7 +284,7 @@ func main() {
 	// MCP server endpoint (MCP token auth)
 	// Note: Tool handlers will be implemented in Phase 4
 	api.Post("/mcp/message", func(c *fiber.Ctx) error {
-		if !mcpEnabled {
+		if !mcpEnabled.Load() {
 			return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
 				"error": "MCP server is not enabled",
 			})
@@ -365,4 +372,21 @@ func createInitialAdmin(userRepo *models.UserRepository, cfg *config.Config) err
 
 	log.Printf("Created initial admin user: %s", cfg.Admin.Username)
 	return nil
+}
+
+// resolveMCPEnabled decides the initial MCP server state.
+func resolveMCPEnabled(settingRepo *models.SettingRepository) bool {
+	for _, name := range []string{"MCP_ENABLED", "CL_MCP_ENABLED"} {
+		if v := os.Getenv(name); v != "" {
+			if b, err := strconv.ParseBool(v); err == nil {
+				return b
+			}
+			log.Printf("Warning: invalid %s=%q, ignoring", name, v)
+		}
+	}
+	enabled, err := settingRepo.GetBool(models.SettingMCPEnabled, false)
+	if err != nil {
+		log.Printf("Warning: failed to read MCP setting: %v", err)
+	}
+	return enabled
 }

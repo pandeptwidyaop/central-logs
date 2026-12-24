@@ -264,11 +264,20 @@ func TestHandleGetLog(t *testing.T) {
 		}
 	})
 
-	// Verify activity was logged
+	// Verify activity was logged. The server writes activity logs from a goroutine,
+	// so poll briefly instead of reading once (the single read was flaky in CI).
 	activityRepo := models.NewMCPActivityLogRepository(db)
-	activities, _, err := activityRepo.GetByTokenID(token.ID, 10, 0)
-	if err != nil {
-		t.Fatalf("Failed to get activities: %v", err)
+	var activities []*models.MCPActivityLog
+	var err error
+	for i := 0; i < 50; i++ {
+		activities, _, err = activityRepo.GetByTokenID(token.ID, 10, 0)
+		if err != nil {
+			t.Fatalf("Failed to get activities: %v", err)
+		}
+		if len(activities) > 0 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 
 	if len(activities) == 0 {

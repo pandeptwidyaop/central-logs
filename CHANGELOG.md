@@ -1,3 +1,10 @@
+## [2.0.2](https://github.com/pandeptwidyaop/central-logs/compare/v2.0.1...v2.0.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **mcp:** persist the MCP server enabled toggle across restarts ([72f45a4](https://github.com/pandeptwidyaop/central-logs/commit/72f45a4e1d46df0da80d8598edd98d27ad91bab8))
+
 ## [2.0.1](https://github.com/pandeptwidyaop/central-logs/compare/v2.0.0...v2.0.1) (2026-12-24)
 
 

@@ -617,7 +617,7 @@ export interface MCPActivityLog {
   token_id: string;
   tool_name: string;
   project_ids: string[]; // Array of project IDs
-  request_params: Record<string, any>; // JSON object
+  request_params: Record<string, unknown>; // JSON object
   success: boolean;
   error_message: string;
   duration_ms: number;

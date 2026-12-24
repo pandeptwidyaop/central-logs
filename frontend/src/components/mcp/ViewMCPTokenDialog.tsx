@@ -54,7 +54,7 @@ export function ViewMCPTokenDialog({
       const response = await api.getMCPTokenActivity(token.id, limit, offset);
       setActivities(response.activities);
       setTotalActivities(response.total);
-    } catch (error) {
+    } catch {
       toast({
         title: 'Error',
         description: 'Failed to load activity logs',

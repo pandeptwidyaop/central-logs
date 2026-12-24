@@ -1,3 +1,10 @@
+## [2.0.1](https://github.com/pandeptwidyaop/central-logs/compare/v2.0.0...v2.0.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* upgrade to Go 1.27 and fix log list filters in the web UI ([8be9ed6](https://github.com/pandeptwidyaop/central-logs/commit/8be9ed6b593e0fa378e47fe710be139ade73a785))
+
 # [2.0.0](https://github.com/pandeptwidyaop/central-logs/compare/v1.6.0...v2.0.0) (2025-12-20)
 
 

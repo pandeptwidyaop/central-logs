@@ -18,6 +18,9 @@ func setupTestDB(t *testing.T) *sql.DB {
 	if err != nil {
 		t.Fatalf("Failed to open test database: %v", err)
 	}
+	// Every new connection to ":memory:" opens a separate, empty database. Pin the pool
+	// to one connection so all queries see the schema created below.
+	db.SetMaxOpenConns(1)
 
 	// Create tables
 	schema := `
@@ -37,7 +40,11 @@ func setupTestDB(t *testing.T) *sql.DB {
 		name TEXT NOT NULL,
 		description TEXT,
 		api_key TEXT NOT NULL UNIQUE,
+		api_key_prefix TEXT NOT NULL DEFAULT '',
 		is_active INTEGER NOT NULL DEFAULT 1,
+		retention_config TEXT,
+		icon_type TEXT DEFAULT 'initials',
+		icon_value TEXT DEFAULT '',
 		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 	);
@@ -257,11 +264,20 @@ func TestHandleGetLog(t *testing.T) {
 		}
 	})
 
-	// Verify activity was logged
+	// Verify activity was logged. The server writes activity logs from a goroutine,
+	// so poll briefly instead of reading once (the single read was flaky in CI).
 	activityRepo := models.NewMCPActivityLogRepository(db)
-	activities, _, err := activityRepo.GetByTokenID(token.ID, 10, 0)
-	if err != nil {
-		t.Fatalf("Failed to get activities: %v", err)
+	var activities []*models.MCPActivityLog
+	var err error
+	for i := 0; i < 50; i++ {
+		activities, _, err = activityRepo.GetByTokenID(token.ID, 10, 0)
+		if err != nil {
+			t.Fatalf("Failed to get activities: %v", err)
+		}
+		if len(activities) > 0 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 
 	if len(activities) == 0 {

@@ -75,7 +75,7 @@ export function CreateMCPTokenDialog({
     try {
       const data = await api.getProjects();
       setProjects(data);
-    } catch (error) {
+    } catch {
       toast({
         title: 'Error',
         description: 'Failed to load projects',

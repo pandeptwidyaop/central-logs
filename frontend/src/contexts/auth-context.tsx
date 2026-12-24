@@ -15,13 +15,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setTokenState] = useState<string | null>(null);
+  // Read the stored token during initial render instead of setting it from an effect.
+  const [token, setTokenState] = useState<string | null>(() => api.getToken());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const storedToken = api.getToken();
     if (storedToken) {
-      setTokenState(storedToken);
       api.getProfile()
         .then(setUser)
         .catch(() => {

@@ -981,3 +981,75 @@ func TestLogHandler_GetLog_AccessDenied(t *testing.T) {
 		t.Errorf("Expected status 403, got %d", resp.StatusCode)
 	}
 }
+
+// Regression: the web UI filters with ?project_id=<uuid>, ?level= and ?page=.
+func TestLogHandler_ListLogs_UIFilters(t *testing.T) {
+	db := setupLogTestDB(t)
+	defer db.Close()
+
+	userRepo := models.NewUserRepository(db)
+	projectRepo := models.NewProjectRepository(db)
+	logRepo := models.NewLogRepository(db)
+	channelRepo := models.NewChannelRepository(db)
+	userProjectRepo := models.NewUserProjectRepository(db)
+	jwtManager := utils.NewJWTManager("test-secret", 24*time.Hour)
+	authMiddleware := middleware.NewAuthMiddleware(jwtManager, userRepo)
+	logHandler := handlers.NewLogHandler(logRepo, channelRepo, userProjectRepo, nil, nil, nil)
+
+	admin := &models.User{Email: "admin2@example.com", Password: "password123", Name: "Admin", Role: models.RoleAdmin, IsActive: true}
+	userRepo.Create(admin)
+
+	projectA := &models.Project{Name: "Project A", IsActive: true}
+	projectB := &models.Project{Name: "Project B", IsActive: true}
+	projectRepo.Create(projectA)
+	projectRepo.Create(projectB)
+
+	for i := 0; i < 3; i++ {
+		logRepo.Create(&models.Log{ProjectID: projectA.ID, Level: models.LogLevelError, Message: "a-error", Timestamp: time.Now()})
+	}
+	for i := 0; i < 4; i++ {
+		logRepo.Create(&models.Log{ProjectID: projectB.ID, Level: models.LogLevelInfo, Message: "b-info", Timestamp: time.Now()})
+	}
+
+	token, _ := jwtManager.Generate(admin.ID, admin.Email, string(admin.Role))
+	app := fiber.New()
+	app.Use(authMiddleware.RequireAuth())
+	app.Get("/logs", logHandler.ListLogs)
+
+	get := func(query string) ([]interface{}, float64) {
+		req := httptest.NewRequest(http.MethodGet, "/logs?"+query, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("request failed: %v", err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 for %q, got %d", query, resp.StatusCode)
+		}
+		var body map[string]interface{}
+		raw, _ := io.ReadAll(resp.Body)
+		json.Unmarshal(raw, &body)
+		logs, _ := body["logs"].([]interface{})
+		total, _ := body["total"].(float64)
+		return logs, total
+	}
+
+	logs, total := get("project_id=" + projectA.ID)
+	if total != 3 || len(logs) != 3 {
+		t.Fatalf("project filter: expected 3 logs of project A, got total=%v len=%d", total, len(logs))
+	}
+	for _, l := range logs {
+		if l.(map[string]interface{})["project_id"] != projectA.ID {
+			t.Errorf("project filter returned a log from another project: %v", l)
+		}
+	}
+
+	if _, total := get("level=info"); total != 4 {
+		t.Errorf("level alias: expected 4 info logs, got %v", total)
+	}
+
+	logs, total = get("page=2&limit=5")
+	if total != 7 || len(logs) != 2 {
+		t.Errorf("page alias: expected 2 logs on page 2 (total 7), got len=%d total=%v", len(logs), total)
+	}
+}

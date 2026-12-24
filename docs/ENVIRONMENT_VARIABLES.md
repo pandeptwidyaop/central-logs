@@ -123,6 +123,15 @@ export WEBSOCKET_READ_BUFFER_SIZE=2048
 export WEBSOCKET_WRITE_BUFFER_SIZE=2048
 ```
 
+### MCP Server
+
+```bash
+# Force the MCP server on or off at startup (optional; also CL_MCP_ENABLED).
+# When unset, the state saved by the admin toggle (Settings > MCP) is used,
+# and it now survives restarts. Default: disabled.
+export MCP_ENABLED=true
+```
+
 ### Retention Policy
 
 ```bash

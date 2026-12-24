@@ -18,6 +18,9 @@ func setupTestDB(t *testing.T) *sql.DB {
 	if err != nil {
 		t.Fatalf("Failed to open test database: %v", err)
 	}
+	// Every new connection to ":memory:" opens a separate, empty database. Pin the pool
+	// to one connection so all queries see the schema created below.
+	db.SetMaxOpenConns(1)
 
 	// Create tables
 	schema := `
@@ -37,7 +40,11 @@ func setupTestDB(t *testing.T) *sql.DB {
 		name TEXT NOT NULL,
 		description TEXT,
 		api_key TEXT NOT NULL UNIQUE,
+		api_key_prefix TEXT NOT NULL DEFAULT '',
 		is_active INTEGER NOT NULL DEFAULT 1,
+		retention_config TEXT,
+		icon_type TEXT DEFAULT 'initials',
+		icon_value TEXT DEFAULT '',
 		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 	);

@@ -338,7 +338,13 @@ func (h *LogHandler) ListLogs(c *fiber.Ctx) error {
 		ProjectIDs: projectIDs,
 	}
 
-	if levels := c.Query("levels"); levels != "" {
+	// The web UI sends ?level=, ?page=, ?from= and ?to=; the API documents ?levels=,
+	// ?offset=, ?start_time= and ?end_time=. Accept both so the UI filters work.
+	levels := c.Query("levels")
+	if levels == "" {
+		levels = c.Query("level")
+	}
+	if levels != "" {
 		for _, l := range splitAndTrim(levels, ",") {
 			filter.Levels = append(filter.Levels, models.ParseLogLevel(l))
 		}
@@ -352,13 +358,21 @@ func (h *LogHandler) ListLogs(c *fiber.Ctx) error {
 		filter.Search = search
 	}
 
-	if start := c.Query("start_time"); start != "" {
+	start := c.Query("start_time")
+	if start == "" {
+		start = c.Query("from")
+	}
+	if start != "" {
 		if t, err := time.Parse(time.RFC3339, start); err == nil {
 			filter.StartTime = &t
 		}
 	}
 
-	if end := c.Query("end_time"); end != "" {
+	end := c.Query("end_time")
+	if end == "" {
+		end = c.Query("to")
+	}
+	if end != "" {
 		if t, err := time.Parse(time.RFC3339, end); err == nil {
 			filter.EndTime = &t
 		}
@@ -373,6 +387,15 @@ func (h *LogHandler) ListLogs(c *fiber.Ctx) error {
 	if offset := c.Query("offset"); offset != "" {
 		if o, err := strconv.Atoi(offset); err == nil {
 			filter.Offset = o
+		}
+	} else if page := c.Query("page"); page != "" {
+		if p, err := strconv.Atoi(page); err == nil && p > 1 {
+			limit := filter.Limit
+			if limit <= 0 {
+				limit = 50
+			}
+			filter.Limit = limit
+			filter.Offset = (p - 1) * limit
 		}
 	}
 

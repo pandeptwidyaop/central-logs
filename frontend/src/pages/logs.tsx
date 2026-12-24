@@ -123,7 +123,8 @@ export function LogsPage() {
     setLoading(true);
     try {
       const result = await api.getLogs({
-        project_id: filters.project_id ? parseInt(filters.project_id) : undefined,
+        // Project IDs are UUIDs: parseInt() turned them into NaN (filter dropped) or a wrong number.
+        project_id: filters.project_id || undefined,
         level: filters.level || undefined,
         search: filters.search || undefined,
         page,

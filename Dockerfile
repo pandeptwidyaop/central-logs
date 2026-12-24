@@ -16,7 +16,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # Stage 2: Build backend
-FROM golang:1.24-alpine AS backend-builder
+FROM golang:1.27-alpine AS backend-builder
 
 # Install build dependencies for CGO (SQLite)
 RUN apk add --no-cache gcc musl-dev sqlite-dev
@@ -45,7 +45,7 @@ RUN CGO_ENABLED=1 go build \
     ./cmd/server
 
 # Stage 3: Final image
-FROM alpine:3.20
+FROM alpine:3.25
 
 # Install runtime dependencies
 RUN apk add --no-cache ca-certificates sqlite-libs tzdata

@@ -1,3 +1,10 @@
+## [2.0.3](https://github.com/pandeptwidyaop/central-logs/compare/v2.0.2...v2.0.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **notifier:** make Telegram delivery reliable (size limit, HTML, 429 retry, burst aggregation) ([39fec09](https://github.com/pandeptwidyaop/central-logs/commit/39fec09a13b4bb43141f8a5400e8fad84966f21c))
+
 ## [2.0.2](https://github.com/pandeptwidyaop/central-logs/compare/v2.0.1...v2.0.2) (2026-12-24)
 
 

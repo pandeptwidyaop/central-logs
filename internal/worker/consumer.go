@@ -46,6 +46,7 @@ func (nc *NotificationConsumer) Start(workers int) {
 func (nc *NotificationConsumer) Stop() {
 	log.Println("Stopping notification workers...")
 	close(nc.stopChan)
+	nc.notifier.Shutdown()
 }
 
 // worker is the main loop for processing notification jobs
